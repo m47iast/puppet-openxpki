@@ -1,81 +1,84 @@
 # OpenXPKI Puppet module
 
-This module installs and configures a Debian-based OpenXPKI deployment with a PostgreSQL backend and a SoftHSM2 PKCS#11 token. It is intentionally opinionated for the package layout used by the upstream OpenXPKI Debian repository and writes the configuration files under `/etc/openxpki`.
+This module is being developed for a focused Debian 12 OpenXPKI deployment using the upstream Debian repository, PostgreSQL, SoftHSM, Apache, and the WebUI. It is not yet a complete or production-ready deployment: Apache site configuration, the current upstream WebUI session format, and the full realm/user/workflow configuration still need implementation and Debian acceptance.
 
-## Features
+The first-release target and boundaries are recorded in [DESIGN-DECISIONS.md](DESIGN-DECISIONS.md). Upstream configuration sources and known compatibility gaps are tracked in [UPSTREAM-PROVENANCE.md](UPSTREAM-PROVENANCE.md).
 
-- Installs the OpenXPKI Debian package set from the upstream APT repository
-- Configures PostgreSQL for the OpenXPKI database and session driver
-- Installs and initializes SoftHSM2 and PKCS#11 key material
-- Writes the OpenXPKI system configuration files for database, crypto, realms, and WebUI
-- Supports Hiera-based secrets and environment-specific tuning
+## Current module behavior
 
-## Supported configuration
+- Configures `https://packages.openxpki.org/v3/bookworm/`.
+- Installs `libopenxpki-perl`, `openxpki-i18n`, and `libdbd-pg-perl`. The current `libopenxpki-perl` package depends on Apache and recommends the PostgreSQL DBI driver; the module does not yet configure Apache's WebUI site.
+- Installs and initializes SoftHSM2/OpenSC.
+- Optionally manages local PostgreSQL 15, the OpenXPKI database, schema, and session role.
+- Renders the database, crypto, realms, and WebUI configuration files under `/etc/openxpki`.
 
-The module currently supports:
-
-- `openxpki` main class
-- `openxpki::install`
-- `openxpki::config`
-- `openxpki::database`
-- `openxpki::softhsm`
-
-The default HSM backend is `softhsm` and the module validates that value before continuing.
+The retired `openxpki-cgi-session-driver` package is not in the current OpenXPKI Bookworm package index and is no longer requested by this module.
 
 ## Requirements
 
-- Puppet 7 or later
-- Debian 12 (Bookworm) or a compatible Debian-derived system
-- `puppetlabs/apt`
-- `puppetlabs/postgresql`
+- Debian 12 (Bookworm)
+- Puppet 7 or 8
+- `puppetlabs/apt` 9.x, 10.x, or 11.x, and `puppetlabs/postgresql` 10.x
+- `puppetlabs-apt` 11.2.0 requires Puppet 8 and `puppetlabs-stdlib` 9.x
 
-## Example usage
+`metadata.json` declares supported dependency ranges. Validate the selected module combination in the consuming Puppet environment.
+
+## Usage
+
+The main class manages the database by default:
 
 ```puppet
-class { 'openxpki':
-  hsm => 'softhsm',
-}
-
-class { 'openxpki::database':
-  db_name            => 'openxpki',
-  db_user            => 'openxpki',
-  db_password        => lookup('openxpki::database::db_password'),
-  db_session_password => lookup('openxpki::database::db_session_password'),
-}
+include openxpki
 ```
 
-This module is designed to be driven by Hiera for sensitive values such as database credentials, HSM pins, and vault keys.
+For an externally managed database, set `openxpki::manage_database: false` in Hiera and provide compatible connection settings and credentials. Do not separately declare `openxpki::database` when the main class is already managing it.
 
-## Hiera example
+## Non-secret Hiera settings
+
+Example site-specific settings:
 
 ```yaml
 openxpki::hsm: 'softhsm'
+openxpki::manage_database: true
 
 openxpki::database::db_name: 'openxpki'
 openxpki::database::db_user: 'openxpki'
-openxpki::database::db_password: '%{lookup("openxpki::secrets::db_password")}'
-openxpki::database::db_session_password: '%{lookup("openxpki::secrets::db_session_password")}'
+openxpki::database::db_session_user: 'openxpki_session'
+openxpki::database::db_host: '127.0.0.1'
+openxpki::database::db_port: 5432
 
-openxpki::hsm::so_pin: '0000'
-openxpki::hsm::user_pin: '123456'
-openxpki::hsm::svault_key: '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF'
+openxpki::realms:
+  example:
+    label: 'Example CA'
+    baseurl: 'https://pki.example.invalid/webui/example/'
+    description: 'Example realm'
+    color: '#EFD'
 ```
 
-## Files managed by the module
+Keep all secret values in encrypted Hiera (for example, hiera-eyaml), not in manifests, plaintext YAML, or documentation examples. The current implementation requires these keys:
 
-The configuration class writes the following files:
+- `openxpki::database::db_password`
+- `openxpki::database::db_session_password`
+- `openxpki::hsm::so_pin`
+- `openxpki::hsm::user_pin`
+- `openxpki::hsm::svault_key`
+- `openxpki::crypto::default_secret`
+- `openxpki::crypto::ratoken_secret`
+- `openxpki::webui::cookie_key`
+
+The module accepts the secret keys listed above; any site-specific Hiera aliases are managed by the consuming Puppet environment.
+
+## Files currently managed
 
 - `/etc/openxpki/config.d/system/database.yaml`
 - `/etc/openxpki/config.d/system/crypto.yaml`
 - `/etc/openxpki/config.d/system/realms.yaml`
 - `/etc/openxpki/client.d/service/webui/default.yaml`
 
-## Notes
+## Validation and support boundary
 
-- This module is an initial implementation and is intentionally focused on a minimal, working OpenXPKI deployment.
-- Secret values should not be hardcoded in manifests; prefer Hiera, eyaml, or a secret backend.
-- The SQL schema file is copied from the module under `files/schema-psql.sql` and applied to the PostgreSQL database.
+Puppet PDK is not used. Catalog and runtime validation in a Debian environment has not yet established that the package services, Apache route, authentication, or certificate workflows function.
 
-## License
+Local PostgreSQL provisioning is scoped to PostgreSQL 15 on Debian 12. External PostgreSQL must be compatible with the selected OpenXPKI release. OpenXPKI package versions default to the repository candidate unless pinned by the site.
 
-This project is licensed under the Apache License, Version 2.0.
+The module is licensed under Apache-2.0. Upstream-derived file licensing and provenance must also be verified before redistributing additional OpenXPKI configuration.

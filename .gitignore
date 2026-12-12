@@ -1,4 +1,7 @@
 # .gitignore
 
+# Ignore local agent instructions
+.github/copilot-instructions.md
+
 # Ignore SESSION-HANDOVER.md file
 SESSION-HANDOVER.md

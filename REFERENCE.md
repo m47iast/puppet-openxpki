@@ -1,59 +1,41 @@
 # OpenXPKI module reference
 
-This document is an initial reference for the classes and parameters that are implemented in this module.
+This reference describes the module as it exists today. The first-release contract is documented in [DESIGN-DECISIONS.md](DESIGN-DECISIONS.md); current compatibility gaps are tracked in [UPSTREAM-PROVENANCE.md](UPSTREAM-PROVENANCE.md).
 
-## Class: `openxpki`
+## Class `openxpki`
 
-Main entry point. It validates the configured HSM backend and includes the required component classes.
-
-### Parameters
-
-- `hsm` (`String`): HSM backend to enable. Supported values: `softhsm`.
-  - Default: `lookup('openxpki::hsm', { default_value => 'softhsm' })`
-
-### Behavior
-
-- Includes `openxpki::softhsm` when `hsm == 'softhsm'`
-- Includes `openxpki::install`
-- Includes `openxpki::config`
-
-## Class: `openxpki::install`
-
-Installs the OpenXPKI package repository and the required Debian packages.
-
-### Resources managed
-
-- APT signing key for the OpenXPKI package repository
-- APT source for `https://packages.openxpki.org/v3/bookworm/`
-- Package installation of:
-  - `libopenxpki-perl`
-  - `openxpki-cgi-session-driver`
-  - `openxpki-i18n`
-
-## Class: `openxpki::config`
-
-Creates the OpenXPKI runtime configuration for database access, crypto backend settings, realm definitions, and WebUI defaults.
+Main entry point. Includes installation, SoftHSM, and configuration. It includes local PostgreSQL provisioning by default.
 
 ### Parameters
 
-- `db_type` (`String`): backend type for the database section. Default: `PostgreSQL`
-- `db_host` (`String`): database host. Default: `localhost`
-- `db_port` (`Integer`): database port. Default: `5432`
-- `db_name` (`String`): database name. Default: `openxpki`
-- `db_user` (`String`): database user. Default: `undef`
-- `db_password` (`String`): database password. Default: `undef`
-- `db_session_password` (`String`): session DB password. Default: `undef`
-- `wait_on_init_retry_count` (`Integer`): retry count for startup wait logic. Default: `undef`
-- `log_level` (`Integer`): OpenXPKI log level. Default: `0`
-- `ssl_bin_path` (`String`): path to the OpenSSL binary. Default: `/usr/bin/openssl`
-- `hsm_module_path` (`String`): PKCS#11 module path. Default: `/usr/lib/softhsm/libsofthsm2.so`
-- `hsm_slot` (`String`): HSM slot number. Default: `0`
-- `hsm_token_label` (`String`): token label for the default key store. Default: `OpenXPKI-Default-Key`
-- `hsm_ca_label` (`String`): CA key label. Default: `OpenXPKI-CA-Key`
-- `hsm_ocsp_label` (`String`): OCSP key label. Default: `OpenXPKI-OCSP-Key`
-- `hsm_pin` (`String`): user PIN. Default: `undef`
-- `svault_key` (`String`): vault encryption key. Default: `undef`
-- `realms` (`Hash[String, Hash[String, String]]`): realm definitions for the OpenXPKI WebUI.
+- `hsm` (`Enum['softhsm']`): HSM backend. Default: Hiera `openxpki::hsm`, falling back to `softhsm`.
+- `manage_database` (`Boolean`): include `openxpki::database`. Default: Hiera `openxpki::manage_database`, falling back to `true`.
+
+When using an external database, set `manage_database` to `false` and supply the matching OpenXPKI and WebUI connection values. Do not separately declare the database class while the main class manages it.
+
+## Class `openxpki::install`
+
+Adds the OpenXPKI Bookworm APT source and installs:
+
+- `libopenxpki-perl`
+- `openxpki-i18n`
+- `libdbd-pg-perl`
+
+`libdbd-pg-perl` is provided by Debian's configured APT sources. The current OpenXPKI package index does not contain `openxpki-cgi-session-driver`; the module no longer requests that package. `libopenxpki-perl` depends on Apache, but this class does not configure Apache's WebUI site.
+
+## Class `openxpki::config`
+
+Renders database, crypto, realm-list, and WebUI service configuration. Secret parameters use Puppet `Sensitive` types and are required unless noted.
+
+### Important inputs
+
+- Database: `db_type` (`PostgreSQL` by default), `db_host`, `db_port`, `db_name`, `db_user`, `db_password`, `db_session_user`, `db_session_password`, and optional `wait_on_init_retry_count`.
+- Crypto: `ssl_bin_path`, `hsm_module_path`, `hsm_slot`, `hsm_token_label`, `hsm_ca_label`, `hsm_ocsp_label`, `hsm_pin`, `svault_key`, `crypto_default_secret`, and `crypto_ratoken_secret`.
+- WebUI: `webui_cookie_key`.
+- Realms: `realms`, a `Hash[String, Hash[String, String]]`; each realm currently requires `label`, `baseurl`, `description`, and `color`.
+- `log_level` currently has a default but is not rendered into the managed files.
+
+The parameter defaults and corresponding Hiera keys are defined in `manifests/config.pp`. The WebUI EPP currently uses a legacy session configuration; see [UPSTREAM-PROVENANCE.md](UPSTREAM-PROVENANCE.md) before relying on it with the current package candidate.
 
 ### Files written
 
@@ -62,51 +44,41 @@ Creates the OpenXPKI runtime configuration for database access, crypto backend s
 - `/etc/openxpki/config.d/system/realms.yaml`
 - `/etc/openxpki/client.d/service/webui/default.yaml`
 
-## Class: `openxpki::database`
+## Class `openxpki::database`
 
-Sets up the PostgreSQL role, database, and schema required by OpenXPKI.
-
-### Parameters
-
-- `db_name` (`String`): PostgreSQL database name. Default: `openxpki`
-- `db_user` (`String`): DB user name. Default: `lookup('openxpki::database::db_user', { default_value => 'openxpki' })`
-- `db_password` (`String`): Database password for the DB user. Required.
-- `db_session_password` (`String`): Database password for the `openxpki_session` role. Required.
-- `listen_address` (`String`): PostgreSQL listen address. Default: `127.0.0.1`
-- `db_port` (`Integer`): PostgreSQL port. Default: `5432`
-- `cluster_version` (`String`): Debian PostgreSQL cluster version. Default: `15`
-- `pg_version` (`String`): PostgreSQL server version. Default: `15`
-
-### Behavior
-
-- Configures the PostgreSQL global settings for the Debian layout
-- Creates the database role and database for OpenXPKI
-- Copies `files/schema-psql.sql` into the documentation examples directory and applies it to the database
-- Creates the `openxpki_session` role and grants `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `frontend_session`
-- Installs the PostgreSQL DBI driver package `libdbd-pg-perl`
-
-## Class: `openxpki::softhsm`
-
-Initializes SoftHSM2 and creates the required PKCS#11 key pairs for OpenXPKI.
+Configures PostgreSQL, creates the backend and session roles/database, applies the bundled schema, and grants the session role access to `frontend_session`.
 
 ### Parameters
 
-- `slot` (`String`): token slot to initialize. Default: `0`
-- `token_label` (`String`): SoftHSM token label. Default: `OpenXPKI-CA`
-- `ca_key_label` (`String`): CA signing key label. Default: `OpenXPKI-CA-Key`
-- `ocsp_key_label` (`String`): OCSP signing key label. Default: `OpenXPKI-OCSP-Key`
-- `pkcs11_module_path` (`String`): PKCS#11 provider library path. Default: `/usr/lib/softhsm/libsofthsm2.so`
-- `so_pin` (`String`): Security officer PIN. Required.
-- `user_pin` (`String`): User PIN. Required.
+- `db_name`: default `openxpki`
+- `db_user`: Hiera `openxpki::database::db_user`, default `openxpki`
+- `db_session_user`: Hiera `openxpki::database::db_session_user`, default `openxpki_session`
+- `db_password`, `db_session_password`: required `Sensitive[String[1]]`
+- `listen_address`: Hiera `openxpki::database::db_host`, default `127.0.0.1`
+- `db_port`: Hiera `openxpki::database::db_port`, default `5432`
+- `cluster_version`, `pg_version`: default `15`
 
-### Behavior
+The current schema file is historical and its initialization guard only checks for a table. Repeatability and recovery after partial initialization are not yet established.
 
-- Installs `softhsm2` and `opensc`
-- Initializes a token in the selected slot
-- Generates a CA key pair if it does not already exist
-- Generates an OCSP key pair if it does not already exist
+## Class `openxpki::softhsm`
 
-## Notes
+Installs `softhsm2` and `opensc`, initializes a token, and creates CA and OCSP key pairs when not detected.
 
-- Sensitive values should be supplied through Hiera rather than directly in source files.
-- This reference reflects the current implementation and is meant as a starting point for generated documentation.
+### Parameters
+
+- `slot`: Hiera `openxpki::hsm::slot`, default `0`
+- `token_label`: Hiera `openxpki::hsm::token_label`, default `OpenXPKI-CA`
+- `ca_key_label`, `ocsp_key_label`: corresponding Hiera key labels
+- `pkcs11_module_path`: Hiera `openxpki::hsm::module_path`, default `/usr/lib/softhsm/libsofthsm2.so`
+- `so_pin`, `user_pin`: required `Sensitive[String[1]]`
+
+Token identity checks, secret exposure in command arguments, and consistency with the crypto configuration remain work items.
+
+## Dependencies and platform
+
+- Debian 12 (Bookworm)
+- Puppet 7 or 8
+- `puppetlabs/apt` `>= 9.0.0 < 12.0.0`
+- `puppetlabs/postgresql` `>= 10.0.0 < 13.0.0`
+
+`puppetlabs-apt` 11.2.0 requires Puppet 8 and stdlib 9.x.

@@ -2,8 +2,9 @@
 ## Managed by Puppet - DO NOT EDIT
 ## Module: openxpki, class: openxpki::config
 # This file is part of OpenXPKI config project (https://github.com/openxpki/openxpki-config).
-# It is sourced from the 'community' branch of the repository above, at path 
-# 'client.d/service/est/default.yaml' and is used to configure the OpenXPKI WebUI.
+# It is adapted from client.d/service/webui/default.yaml at upstream commit
+# b8a2f5523f3fe805a0e2cccb3be5fbefd0fb1bdf. Its session settings need review
+# against the newer upstream configuration before using the current package candidate.
 # Copyright (c) 2023 The OpenXPKI Contributors (https://openxpki.org)
 global:
     # we might make this a static value / path mapping
