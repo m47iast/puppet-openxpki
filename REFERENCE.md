@@ -53,7 +53,7 @@ Configures PostgreSQL, creates the backend and session roles/database, applies t
 - `db_name`: default `openxpki`
 - `db_user`: Hiera `openxpki::database::db_user`, default `openxpki`
 - `db_session_user`: Hiera `openxpki::database::db_session_user`, default `openxpki_session`
-- `db_password`, `db_session_password`: required `Sensitive[String[1]]`, looked up from Hiera and wrapped as `Sensitive`
+- `db_password`, `db_session_password`: required `Sensitive[String[1]]`, looked up from `openxpki::database::password` and `openxpki::database::session_password` respectively, then wrapped as `Sensitive`
 - `listen_address`: Hiera `openxpki::database::db_host`, default `127.0.0.1`
 - `db_port`: Hiera `openxpki::database::db_port`, default `5432`
 - `cluster_version`, `pg_version`: default `15`

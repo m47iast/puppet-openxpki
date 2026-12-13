@@ -57,8 +57,8 @@ openxpki::realms:
 
 Keep all secret values in encrypted Hiera (for example, hiera-eyaml), not in manifests, plaintext YAML, or documentation examples. Hiera supplies decrypted strings; the module wraps these values as Puppet `Sensitive` data. The current implementation requires these keys:
 
-- `openxpki::database::db_password`
-- `openxpki::database::db_session_password`
+- `openxpki::database::password`
+- `openxpki::database::session_password`
 - `openxpki::hsm::so_pin`
 - `openxpki::hsm::user_pin`
 - `openxpki::hsm::svault_key`

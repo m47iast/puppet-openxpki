@@ -2,8 +2,8 @@ class openxpki::database (
   String[1] $db_name         = 'openxpki',
   String[1] $db_user         = lookup('openxpki::database::db_user', { default_value => 'openxpki' }),
   String[1] $db_session_user = lookup('openxpki::database::db_session_user', { default_value => 'openxpki_session' }),
-  Sensitive[String[1]] $db_password = Sensitive(lookup('openxpki::database::db_password')),
-  Sensitive[String[1]] $db_session_password = Sensitive(lookup('openxpki::database::db_session_password')),
+  Sensitive[String[1]] $db_password = Sensitive(lookup('openxpki::database::password')),
+  Sensitive[String[1]] $db_session_password = Sensitive(lookup('openxpki::database::session_password')),
   String[1] $listen_address  = lookup('openxpki::database::db_host', { default_value => '127.0.0.1' }),
   Integer[1, 65535] $db_port = lookup('openxpki::database::db_port', { default_value => 5432 }),
   String  $cluster_version   = '15',   # Debian cluster layout version
