@@ -77,7 +77,7 @@ The module accepts the secret keys listed above; any site-specific Hiera aliases
 
 ## Validation and support boundary
 
-Puppet PDK is not used. Catalog and runtime validation in a Debian environment has not yet established that the package services, Apache route, authentication, or certificate workflows function.
+Puppet PDK is not used. Catalog compilation and application have succeeded in a Debian test environment, and a second agent run converged without changes. This does not yet verify OpenXPKI service health, the Apache route, authentication, or certificate workflows; the rendered core YAML structure also remains to be checked independently.
 
 Local PostgreSQL provisioning is scoped to PostgreSQL 15 on Debian 12. External PostgreSQL must be compatible with the selected OpenXPKI release. OpenXPKI package versions default to the repository candidate unless pinned by the site.
 
