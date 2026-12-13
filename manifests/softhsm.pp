@@ -4,8 +4,8 @@ class openxpki::softhsm (
   String[1] $ca_key_label       = lookup('openxpki::hsm::ca_key_label', { default_value => 'OpenXPKI-CA-Key' }),
   String[1] $ocsp_key_label     = lookup('openxpki::hsm::ocsp_key_label', { default_value => 'OpenXPKI-OCSP-Key' }),
   String[1] $pkcs11_module_path = lookup('openxpki::hsm::module_path', { default_value => '/usr/lib/softhsm/libsofthsm2.so' }),
-  Sensitive[String[1]] $so_pin  = lookup('openxpki::hsm::so_pin'),
-  Sensitive[String[1]] $user_pin = lookup('openxpki::hsm::user_pin'),
+  Sensitive[String[1]] $so_pin  = Sensitive(lookup('openxpki::hsm::so_pin')),
+  Sensitive[String[1]] $user_pin = Sensitive(lookup('openxpki::hsm::user_pin')),
 ) {
 
   # Install SoftHSM2 package for PKCS#11 support.

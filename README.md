@@ -55,7 +55,7 @@ openxpki::realms:
     color: '#EFD'
 ```
 
-Keep all secret values in encrypted Hiera (for example, hiera-eyaml), not in manifests, plaintext YAML, or documentation examples. The current implementation requires these keys:
+Keep all secret values in encrypted Hiera (for example, hiera-eyaml), not in manifests, plaintext YAML, or documentation examples. Hiera supplies decrypted strings; the module wraps these values as Puppet `Sensitive` data. The current implementation requires these keys:
 
 - `openxpki::database::db_password`
 - `openxpki::database::db_session_password`

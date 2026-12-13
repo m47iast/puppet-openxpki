@@ -25,7 +25,7 @@ Adds the OpenXPKI Bookworm APT source and installs:
 
 ## Class `openxpki::config`
 
-Renders database, crypto, realm-list, and WebUI service configuration. Secret parameters use Puppet `Sensitive` types and are required unless noted.
+Renders database, crypto, realm-list, and WebUI service configuration. Secret parameters use Puppet `Sensitive` types; Hiera string values are wrapped by the class defaults and are required unless noted.
 
 ### Important inputs
 
@@ -53,7 +53,7 @@ Configures PostgreSQL, creates the backend and session roles/database, applies t
 - `db_name`: default `openxpki`
 - `db_user`: Hiera `openxpki::database::db_user`, default `openxpki`
 - `db_session_user`: Hiera `openxpki::database::db_session_user`, default `openxpki_session`
-- `db_password`, `db_session_password`: required `Sensitive[String[1]]`
+- `db_password`, `db_session_password`: required `Sensitive[String[1]]`, looked up from Hiera and wrapped as `Sensitive`
 - `listen_address`: Hiera `openxpki::database::db_host`, default `127.0.0.1`
 - `db_port`: Hiera `openxpki::database::db_port`, default `5432`
 - `cluster_version`, `pg_version`: default `15`
